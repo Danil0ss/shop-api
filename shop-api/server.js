@@ -1,14 +1,26 @@
 require('dotenv').config();
+const http = require('node:http');
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
+const { Server } = require('socket.io');
 const { sequelize } = require('./models');
 const productRoutes = require('./routes/productRoutes');
 const authRoutes = require('./routes/authRoutes');
 const mongoProductRoutes = require('./routes/mongoProductRoutes');
+const registerShopChat = require('./shopChat');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: {
+    origin: process.env.CLIENT_ORIGIN || ['http://localhost:5173', 'http://127.0.0.1:5173']
+  },
+  maxHttpBufferSize: 16 * 1024
+});
+
+registerShopChat(io);
 
 app.use(cors());
 app.use(express.json());
@@ -18,11 +30,11 @@ app.use((req, res, next) => {
   next();
 });
 
-// Маршруты PostgreSQL (Sequelize) — всё старое продолжает работать
+// Маршруты PostgreSQL (Sequelize)
 app.use('/auth', authRoutes);
 app.use('/products', productRoutes);
 
-// Новые маршруты MongoDB (Mongoose)
+// Маршруты MongoDB (Mongoose)
 app.use('/mongo/products', mongoProductRoutes);
 
 app.use((req, res) => {
@@ -50,12 +62,12 @@ const startServer = async () => {
       throw new Error('Не задана переменная MONGO_URI в файле .env');
     }
 
-await mongoose.connect(process.env.MONGO_URI, {
+    await mongoose.connect(process.env.MONGO_URI, {
       serverSelectionTimeoutMS: 5000
     });
     console.log('Подключение к базе данных MongoDB успешно установлено.');
 
-    app.listen(PORT, () => {
+    server.listen(PORT, () => {
       console.log(`Сервер успешно запущен на http://localhost:${PORT}`);
     });
   } catch (error) {

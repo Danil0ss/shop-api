@@ -1,7 +1,15 @@
 import React from 'react';
 import './ProductTable.css';
 
-export default function ProductTable({ products, onEdit, onDelete, onToggleStock }) {
+export default function ProductTable({
+  products,
+  onEdit,
+  onDelete,
+  onToggleStock,
+  cart,
+  onAddToCart,
+  onDiscuss
+}) {
   if (products.length === 0) {
     return <div className="empty-message">Товары не найдены</div>;
   }
@@ -17,6 +25,7 @@ export default function ProductTable({ products, onEdit, onDelete, onToggleStock
             <th>Цена</th>
             <th>Остаток</th>
             <th>Статус</th>
+            <th>Покупка</th>
             <th style={{ textAlign: 'center' }}>Действия</th>
           </tr>
         </thead>
@@ -37,6 +46,23 @@ export default function ProductTable({ products, onEdit, onDelete, onToggleStock
                 >
                   {p.inStock ? 'В наличии' : 'Нет на складе'}
                 </button>
+              </td>
+              <td>
+                {Number.isInteger(p.id) && (
+                  <div className="shop-product-actions">
+                    <button
+                      type="button"
+                      className="action-btn"
+                      disabled={!p.inStock || !(p.stockQuantity > (cart[p.id] || 0))}
+                      onClick={() => onAddToCart(p)}
+                    >
+                      В корзину{cart[p.id] ? ` (${cart[p.id]})` : ''}
+                    </button>
+                    <a href="#shop-chat" onClick={() => onDiscuss(p.id)}>
+                      Обсудить
+                    </a>
+                  </div>
+                )}
               </td>
               <td style={{ textAlign: 'center' }}>
                 <div className="action-buttons">

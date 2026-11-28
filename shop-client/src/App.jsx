@@ -4,6 +4,7 @@ import StatsBar from './components/StatsBar/StatsBar';
 import ProductForm from './components/ProductForm/ProductForm';
 import FilterBar from './components/FilterBar/FilterBar';
 import ProductTable from './components/ProductTable/ProductTable';
+import ShopPanel from './components/ShopPanel/ShopPanel';
 import {
   fetchProducts,
   addProductApi,
@@ -19,6 +20,8 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [notification, setNotification] = useState(null);
+  const [cart, setCart] = useState({});
+  const [chatProductId, setChatProductId] = useState(null);
 
   // 2. Аутентификация пользователя (для прав администратора на POST/PUT/DELETE)
   const [user, setUser] = useState(() => {
@@ -252,6 +255,26 @@ export default function App() {
     showNotice('Вы вышли из системы');
   };
 
+  const changeCartQuantity = (product, delta) => {
+    setCart((previous) => {
+      const quantity = (previous[product.id] || 0) + delta;
+      if (delta > 0 && (!product.inStock || quantity > product.stockQuantity)) {
+        return previous;
+      }
+
+      const next = { ...previous };
+      if (quantity > 0) {
+        next[product.id] = quantity;
+      } else {
+        delete next[product.id];
+      }
+      return next;
+    });
+  };
+
+  const cartProducts = products.filter((product) => cart[product.id] > 0);
+  const chatProduct = products.find((product) => product.id === chatProductId);
+
   // Фильтрация и сортировка товаров
   const filteredProducts = products
     .filter((product) => {
@@ -302,6 +325,14 @@ export default function App() {
 
       <StatsBar products={products} />
 
+      <ShopPanel
+        cartProducts={cartProducts}
+        cart={cart}
+        onChangeQuantity={changeCartQuantity}
+        chatProduct={chatProduct}
+        onOpenGeneralChat={() => setChatProductId(null)}
+      />
+
       <ProductForm
         formData={formData}
         setFormData={setFormData}
@@ -342,6 +373,9 @@ export default function App() {
           onEdit={handleEdit}
           onDelete={handleDelete}
           onToggleStock={handleToggleStock}
+          cart={cart}
+          onAddToCart={(product) => changeCartQuantity(product, 1)}
+          onDiscuss={setChatProductId}
         />
       )}
     </div>

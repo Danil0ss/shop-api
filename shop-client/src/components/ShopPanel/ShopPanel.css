@@ -1,0 +1,113 @@
+.shop-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.shop-panel {
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background-color: #f8fafc;
+}
+
+.shop-panel h2 {
+  margin-bottom: 10px;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.shop-cart-items {
+  list-style: none;
+}
+
+.shop-cart-items li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e2e8f0;
+  overflow-wrap: anywhere;
+}
+
+.shop-cart-quantity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.shop-cart-total {
+  margin-top: 12px;
+}
+
+.shop-status,
+.shop-chat-system {
+  color: #475569;
+  font-size: 0.875rem;
+}
+
+.shop-status {
+  margin: 8px 0;
+}
+
+.shop-chat-log {
+  height: 132px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.shop-chat-log p + p {
+  margin-top: 6px;
+}
+
+.shop-chat-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.shop-chat-form input {
+  flex: 1 1 140px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+.shop-error {
+  color: #b91c1c;
+  margin-top: 6px;
+}
+
+.shop-panel button:disabled,
+.shop-product-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.shop-product-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.shop-product-actions a {
+  color: #1d4ed8;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 680px) {
+  .shop-panels {
+    grid-template-columns: 1fr;
+  }
+}
