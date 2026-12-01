@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-// Схема для вложенного документа — отзыва о товаре
+
 const reviewSchema = new mongoose.Schema({
   author: {
     type: String,
@@ -29,7 +29,7 @@ const reviewSchema = new mongoose.Schema({
   }
 });
 
-// Основная схема товара (аналог таблицы Products в PostgreSQL + вложенные структуры)
+
 const productSchema = new mongoose.Schema(
   {
     title: {
@@ -56,24 +56,21 @@ const productSchema = new mongoose.Schema(
       default: 0,
       min: 0
     },
-    // Вложенный объект (характеристики товара)
     specs: {
       brand: { type: String, default: 'Не указан', trim: true },
       warrantyMonths: { type: Number, default: 12, min: 0 }
     },
-    // Массив примитивов (теги товара)
     tags: {
       type: [String],
       default: []
     },
-    // Массив вложенных документов (отзывы пользователей)
     reviews: {
       type: [reviewSchema],
       default: []
     }
   },
   {
-    timestamps: true // автоматически создаст createdAt и updatedAt
+    timestamps: true 
   }
 );
 
