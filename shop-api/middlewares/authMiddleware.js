@@ -1,40 +1,33 @@
-const jwt = require('jsonwebtoken');
+const { User } = require('../models');
+const { HttpError } = require('../lib/http');
+const { readSession } = require('../services/authService');
 
-const authenticateToken = (req, res, next) => {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
+async function sessionUser(req) {
+  const id = readSession(req.headers);
+  const user = await User.findByPk(id, { attributes: { exclude: ['passwordHash'] } });
+  if (!user) throw new HttpError(401, 'Войдите в аккаунт.');
+  return user;
+}
 
-  if (!token) {
-    return res.status(401).json({
-      success: false,
-      error: 'Доступ запрещен. Токен авторизации не предоставлен'
-    });
-  }
+async function authenticateToken(req, res, next) {
+  req.user = await sessionUser(req);
+  next();
+}
 
-  jwt.verify(token, process.env.JWT_SECRET || 'default_secret', (err, userPayload) => {
-    if (err) {
-      return res.status(403).json({
-        success: false,
-        error: 'Недействительный или просроченный токен'
-      });
+async function optionalAuthentication(req, res, next) {
+  if (req.headers.cookie || req.headers.authorization) {
+    try {
+      req.user = await sessionUser(req);
+    } catch (error) {
+      if (!(error instanceof HttpError) || error.status !== 401) throw error;
     }
-
-    req.user = userPayload;
-    next();
-  });
-};
-
-const isAdmin = (req, res, next) => {
-  if (!req.user || req.user.role !== 'admin') {
-    return res.status(403).json({
-      success: false,
-      error: 'Доступ запрещен: действие доступно только администраторам'
-    });
   }
   next();
-};
+}
 
-module.exports = {
-  authenticateToken,
-  isAdmin
-};
+function isAdmin(req, res, next) {
+  if (req.user?.role !== 'admin') throw new HttpError(403, 'Действие доступно администратору.');
+  next();
+}
+
+module.exports = { authenticateToken, optionalAuthentication, isAdmin };

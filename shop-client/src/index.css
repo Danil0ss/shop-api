@@ -1,17 +1,35 @@
-/* src/index.css */
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+* { box-sizing: border-box; }
+
+:root {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  color: #1c1d19;
+  background: #f8f8f4;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --canvas: #f8f8f4;
+  --white: #fff;
+  --ink: #1c1d19;
+  --muted: #60615a;
+  --line: #e4e4dc;
+  --lime: #d7f64b;
+  --lime-hover: #c9ee38;
+  --danger: #a92c24;
+  --radius: 16px;
 }
 
-body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  background-color: #f1f5f9;
-  color: #1e293b;
-  min-height: 100vh;
-}
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+h1, h2, h3, p, ul, dl, dd { margin: 0; }
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+button, a, input, select, textarea, [tabindex] { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid #536c0f; outline-offset: 3px; }
+a, button { touch-action: manipulation; }
+img { display: block; max-width: 100%; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-button, input, select {
-  font-family: inherit;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
 }

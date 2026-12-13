@@ -1,127 +1,49 @@
-const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
 const { User } = require('../models');
+const { HttpError } = require('../lib/http');
+const { readProfileName } = require('../lib/conversation');
+const {
+  readCredentials, publicUser, openSession, sessionCookie, cookieOptions, hashPassword, checkPassword
+} = require('../services/authService');
+const { issueCode, resendCode, verifyCode } = require('../services/emailAuthService');
 
-// POST /auth/register
-exports.register = async (req, res, next) => {
-  try {
-    const { email, password, role } = req.body;
-
-    if (!email || !password) {
-      return res.status(400).json({
-        success: false,
-        error: 'Поля email и password обязательны для заполнения'
-      });
-    }
-
-    if (password.length < 6) {
-      return res.status(400).json({
-        success: false,
-        error: 'Пароль должен содержать не менее 6 символов'
-      });
-    }
-
-    const existingUser = await User.findOne({ where: { email: email.trim().toLowerCase() } });
-    if (existingUser) {
-      return res.status(400).json({
-        success: false,
-        error: 'Пользователь c таким email уже зарегистрирован'
-      });
-    }
-
-    const passwordHash = await bcrypt.hash(password, 10);
-
-    const userRole = role === 'admin' ? 'admin' : 'user';
-
-    const newUser = await User.create({
-      email: email.trim().toLowerCase(),
-      passwordHash,
-      role: userRole
-    });
-
-    res.status(201).json({
-      success: true,
-      message: 'Пользователь успешно зарегистрирован',
-      data: {
-        id: newUser.id,
-        email: newUser.email,
-        role: newUser.role,
-        createdAt: newUser.createdAt
-      }
-    });
-  } catch (error) {
-    next(error);
-  }
+exports.register = async (req, res) => {
+  const { email, password } = readCredentials(req.body, true);
+  const name = req.body.name === undefined ? null : readProfileName(req.body.name);
+  const data = await issueCode({ purpose: 'register', email, name, passwordHash: await hashPassword(password) });
+  res.status(202).json({ success: true, data });
 };
 
-// POST /auth/login
-exports.login = async (req, res, next) => {
-  try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      return res.status(400).json({
-        success: false,
-        error: 'Пожалуйста, введите email и пароль'
-      });
-    }
-
-    const user = await User.findOne({ where: { email: email.trim().toLowerCase() } });
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        error: 'Неверный email или пароль'
-      });
-    }
-
-    const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
-    if (!isPasswordValid) {
-      return res.status(401).json({
-        success: false,
-        error: 'Неверный email или пароль'
-      });
-    }
-
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
-      process.env.JWT_SECRET || 'default_secret',
-      { expiresIn: '1h' }
-    );
-
-    res.status(200).json({
-      success: true,
-      message: 'Успешный вход в систему',
-      token,
-      user: {
-        id: user.id,
-        email: user.email,
-        role: user.role
-      }
-    });
-  } catch (error) {
-    next(error);
+exports.login = async (req, res) => {
+  const { email, password } = readCredentials(req.body);
+  const user = await User.findOne({ where: { email } });
+  if (!user || !(await checkPassword(password, user.passwordHash))) {
+    throw new HttpError(401, 'Неверный email или пароль.');
   }
+  const data = await issueCode({ purpose: 'login', email, userId: user.id });
+  res.status(202).json({ success: true, data });
 };
 
-//GET /auth/profile
-exports.getProfile = async (req, res, next) => {
-  try {
-    const user = await User.findByPk(req.user.id, {
-      attributes: { exclude: ['passwordHash'] } 
-    });
+exports.confirm = async (req, res) => {
+  const { user, purpose } = await verifyCode(req.body?.challengeId, req.body?.code);
+  openSession(res, user);
+  res.status(purpose === 'register' ? 201 : 200).json({ success: true, data: publicUser(user) });
+};
 
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        error: 'Пользователь не найден'
-      });
-    }
+exports.resend = async (req, res) => {
+  const data = await resendCode(req.body?.challengeId);
+  res.status(202).json({ success: true, data });
+};
 
-    res.status(200).json({
-      success: true,
-      data: user
-    });
-  } catch (error) {
-    next(error);
-  }
+exports.logout = (req, res) => {
+  res.clearCookie(sessionCookie, cookieOptions);
+  res.status(204).end();
+};
+
+exports.getProfile = (req, res) => {
+  res.json({ success: true, data: publicUser(req.user) });
+};
+
+exports.updateProfile = async (req, res) => {
+  await req.user.update({ name: readProfileName(req.body?.name) });
+  res.json({ success: true, data: publicUser(req.user) });
 };

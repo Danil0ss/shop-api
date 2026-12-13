@@ -1,158 +1,75 @@
-const { Product } = require('../models');
+const { Product, sequelize } = require('../models');
+const { HttpError, positiveId, readText } = require('../lib/http');
+const { fromCents, toCents } = require('../lib/money');
+const { withProductRatings } = require('../services/reviewService');
 
-// 1. Получение всех товаров
-exports.getAllProducts = async (req, res, next) => {
-  try {
-    const products = await Product.findAll();
-    res.status(200).json({
-      success: true,
-      count: products.length,
-      data: products
-    });
-  } catch (error) {
-    next(error);
+function productValues(body, current) {
+  const { title, price, category = 'Общее', stockQuantity = current?.stockQuantity ?? 0, inStock = true } = body || {};
+  const description = body?.description ?? current?.description ?? '';
+  const imageUrl = body?.imageUrl ?? current?.imageUrl ?? '';
+  if (typeof price !== 'number' && typeof price !== 'string') {
+    throw new HttpError(400, 'Укажите цену товара.');
   }
+  if (!/^\d{1,8}(\.\d{1,2})?$/.test(String(price)) || toCents(price) < 1) {
+    throw new HttpError(400, 'Цена должна быть положительным числом с точностью до двух знаков.');
+  }
+  if (!Number.isInteger(stockQuantity) || stockQuantity < 0 || stockQuantity > 1_000_000) {
+    throw new HttpError(400, 'Остаток должен быть целым числом от 0 до 1 000 000.');
+  }
+  if (typeof inStock !== 'boolean') throw new HttpError(400, 'Укажите доступность товара.');
+  if (typeof description !== 'string' || description.length > 2000) {
+    throw new HttpError(400, 'Описание может содержать до 2000 символов.');
+  }
+  if (typeof imageUrl !== 'string' || imageUrl.length > 2048 ||
+      (imageUrl && !/^\/products-media\/[\w.-]+$/.test(imageUrl) && !/^https:\/\/[^\s]+$/i.test(imageUrl))) {
+    throw new HttpError(400, 'Для изображения укажите HTTPS-адрес.');
+  }
+  return {
+    title: readText(title, 'Название товара', 1, 150),
+    category: readText(category, 'Категория', 1, 60),
+    price: fromCents(toCents(price)), stockQuantity, inStock,
+    description: description.trim(), imageUrl
+  };
+}
+
+async function findProduct(id, options) {
+  const product = await Product.findByPk(positiveId(id), options);
+  if (!product) throw new HttpError(404, 'Товар не найден.');
+  return product;
+}
+
+exports.getAllProducts = async (req, res) => {
+  const products = await Product.findAll({ order: [['id', 'ASC']] });
+  res.json({ success: true, count: products.length, data: await withProductRatings(products) });
 };
 
-// 2. Получение товара по ID
-exports.getProductById = async (req, res, next) => {
-  try {
-    const id = parseInt(req.params.id, 10);
-    if (isNaN(id)) {
-      return res.status(400).json({
-        success: false,
-        error: 'ID должен быть числом'
-      });
-    }
-
-    const product = await Product.findByPk(id);
-
-    if (!product) {
-      return res.status(404).json({
-        success: false,
-        error: `Товар с ID ${id} не найден`
-      });
-    }
-
-    res.status(200).json({
-      success: true,
-      data: product
-    });
-  } catch (error) {
-    next(error);
-  }
+exports.getProductById = async (req, res) => {
+  const product = await findProduct(req.params.id);
+  const [data] = await withProductRatings([product]);
+  res.json({ success: true, data });
 };
 
-// 3. Создание нового товара
-exports.createProduct = async (req, res, next) => {
-  try {
-    const { title, price, category, inStock, stockQuantity } = req.body;
-
-    if (!title || price === undefined) {
-      return res.status(400).json({
-        success: false,
-        error: 'Поля "title" и "price" обязательны для заполнения'
-      });
-    }
-
-    if (typeof price !== 'number' || price <= 0) {
-      return res.status(400).json({
-        success: false,
-        error: 'Цена (price) должна быть положительным числом'
-      });
-    }
-
-    const newProduct = await Product.create({
-      title: String(title).trim(),
-      price,
-      category: category ? String(category).trim() : 'Общее',
-      inStock: typeof inStock === 'boolean' ? inStock : true,
-      stockQuantity: Number.isInteger(stockQuantity) ? stockQuantity : 0
-    });
-
-    res.status(201).json({
-      success: true,
-      message: 'Товар успешно добавлен',
-      data: newProduct
-    });
-  } catch (error) {
-    next(error);
-  }
+exports.createProduct = async (req, res) => {
+  const data = await Product.create(productValues(req.body));
+  req.app.locals.publishCatalog();
+  res.status(201).json({ success: true, data });
 };
 
-// 4. Обновление товара (PUT)
-exports.updateProduct = async (req, res, next) => {
-  try {
-    const id = parseInt(req.params.id, 10);
-    if (isNaN(id)) {
-      return res.status(400).json({
-        success: false,
-        error: 'ID должен быть числом'
-      });
+exports.updateProduct = async (req, res) => {
+  const product = await sequelize.transaction(async (transaction) => {
+    const item = await findProduct(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (req.body?.updatedAt && req.body.updatedAt !== item.updatedAt.toISOString()) {
+      throw new HttpError(409, 'Данные товара изменились. Загрузите их заново.');
     }
-
-    const { title, price, category, inStock, stockQuantity } = req.body;
-
-    if (!title || price === undefined || category === undefined || inStock === undefined) {
-      return res.status(400).json({
-        success: false,
-        error: 'Для полного обновления передайте: title, price, category, inStock'
-      });
-    }
-
-    const product = await Product.findByPk(id);
-    if (!product) {
-      return res.status(404).json({
-        success: false,
-        error: `Товар с ID ${id} не найден`
-      });
-    }
-
-    await product.update({
-      title: String(title).trim(),
-      price,
-      category: String(category).trim(),
-      inStock: Boolean(inStock),
-      stockQuantity: stockQuantity !== undefined ? stockQuantity : product.stockQuantity
-    });
-
-    res.status(200).json({
-      success: true,
-      message: `Товар с ID ${id} успешно обновлен`,
-      data: product
-    });
-  } catch (error) {
-    next(error);
-  }
+    return item.update(productValues(req.body, item), { transaction });
+  });
+  req.app.locals.publishCatalog();
+  res.json({ success: true, data: product });
 };
 
-// 5. Удаление товара (DELETE)
-exports.deleteProduct = async (req, res, next) => {
-  try {
-    const id = parseInt(req.params.id, 10);
-    if (isNaN(id)) {
-      return res.status(400).json({
-        success: false,
-        error: 'ID должен быть числом'
-      });
-    }
-
-    const product = await Product.findByPk(id);
-    if (!product) {
-      return res.status(404).json({
-        success: false,
-        error: `Товар с ID ${id} не найден`
-      });
-    }
-
-    await product.destroy();
-
-    res.status(200).json({
-      success: true,
-      message: `Товар "${product.title}" (ID: ${id}) успешно удален`,
-      data: product
-    });
-  } catch (error) {
-    next(error);
-  }
+exports.deleteProduct = async (req, res) => {
+  const product = await findProduct(req.params.id);
+  await product.destroy();
+  req.app.locals.publishCatalog();
+  res.json({ success: true, data: product });
 };
