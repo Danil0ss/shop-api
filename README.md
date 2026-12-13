@@ -122,12 +122,20 @@ Render запускает React и Express одним бесплатным ве�
 1. В [Neon](https://console.neon.tech/) создайте проект на плане Free в регионе AWS Europe (Frankfurt). В **Connect** выключите **Connection pooling** и скопируйте прямую строку подключения PostgreSQL с параметром SSL. В Render укажите её в `DATABASE_URL`.
 2. В [MongoDB Atlas](https://cloud.mongodb.com/) создайте бесплатный кластер Free (M0). Создайте пользователя базы с правом `readWrite` на базу `volt`. В **Connect → Drivers** скопируйте строку подключения, укажите пароль пользователя и имя базы `volt`. В Render укажите её в `MONGO_URI`.
 3. В [EmailJS](https://dashboard.emailjs.com/) добавьте сервис Gmail и подключите почту отправителя. Создайте шаблон с получателем `{{to_email}}`, темой «Код подтверждения VOLT» и текстом «Код: `{{code}}`. Он действует 10 минут». В **Account → Security** разрешите запросы из серверных приложений и включите обязательный Private Key. Отключите сохранение содержимого писем в истории шаблона.
-4. В [Render Dashboard](https://dashboard.render.com/) выберите **New → Blueprint**, подключите репозиторий и выберите ветку `kursach`. При ручном создании через **New → Web Service** выберите Docker, Frankfurt и Free, укажите `./Dockerfile.render` в **Dockerfile Path** и `/api/health` в **Advanced → Health Check Path**. В режиме **Public Git Repository** вводится URL репозитория и выбирается ветка `kursach`.
+4. В [Render Dashboard](https://dashboard.render.com/) выберите **New → Blueprint**, подключите репозиторий и выберите ветку `kursach`. При ручном создании через **New → Web Service** выберите Docker, Frankfurt и Free, укажите `./Dockerfile` в **Dockerfile Path** и `/api/health` в **Advanced → Health Check Path**. В режиме **Public Git Repository** вводится URL репозитория и выбирается ветка `kursach`.
 5. Добавьте `DATABASE_URL` и `MONGO_URI` и укажите идентификаторы сервиса и шаблона в `EMAILJS_SERVICE_ID` и `EMAILJS_TEMPLATE_ID`, ключи EmailJS в `EMAILJS_PUBLIC_KEY` и `EMAILJS_PRIVATE_KEY`. В `SHOP_ADMIN_EMAIL` укажите адрес будущего администратора. Роль назначится при первой регистрации после подтверждения почты. При ручном создании также сгенерируйте `JWT_SECRET` в панели Render и задайте `COOKIE_SECURE=true` и `MAIL_TRANSPORT=emailjs`.
 6. После создания веб-сервиса откройте **Connect → Outbound** и добавьте все указанные CIDR в **Network Access → IP Access List** в Atlas. Если запуск завершился ошибкой подключения к MongoDB, повторите деплой через **Manual Deploy → Deploy latest commit**.
 7. Откройте выданный Render адрес магазина и путь `/api/health`. Затем зарегистрируйте администратора с указанной почтой и проверьте получение кода.
 
 Локальный запуск может отправлять коды через Gmail SMTP. В облаке используется EmailJS по HTTPS, поскольку бесплатный веб-сервис Render ограничивает исходящий SMTP. [Ограничения Render Free](https://render.com/docs/free) · [Подключение Neon](https://neon.com/docs/connect/connect-from-any-app) · [Настройка Gmail в EmailJS](https://www.emailjs.com/docs/tutorial/adding-email-service/) · [Исходящие IP Render](https://render.com/docs/outbound-ip-addresses)
+
+## Демонстрация на Back4app Containers
+
+Back4app Containers собирает `Dockerfile` из корня ветки `kursach`. При создании приложения выберите **Containers → Free** и репозиторий проекта. Контейнер слушает порт `10000` и проверяет подключение к обеим базам по пути `/api/health`.
+
+В переменных окружения контейнера задайте `DATABASE_URL` для Neon, `MONGO_URI` для Atlas, `JWT_SECRET`, `COOKIE_SECURE=true` и `CLIENT_ORIGIN` со значением публичного HTTPS-адреса приложения. Для кодов входа используйте `MAIL_TRANSPORT=emailjs` и параметры EmailJS из раздела выше. В `SHOP_ADMIN_EMAIL` укажите адрес администратора перед его первой регистрацией.
+
+Публичный адрес на бесплатном тарифе действует 60 минут с начала деплоя. Для показа заново запустите деплой перед защитой. Товары, заказы и переписка сохраняются в Neon и Atlas. [Подготовка деплоя](https://www.back4app.com/docs-containers/prepare-your-deployment) · [Срок работы бесплатного контейнера](https://www.back4app.com/blog/deploy-node-app-dockerfile-back4app)
 
 ## Изображения витрины
 

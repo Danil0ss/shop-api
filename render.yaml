@@ -5,7 +5,7 @@ services:
     plan: free
     region: frankfurt
     branch: kursach
-    dockerfilePath: ./Dockerfile.render
+    dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
     envVars:
       - key: DATABASE_URL
