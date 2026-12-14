@@ -133,7 +133,7 @@ Render запускает React и Express одним бесплатным ве�
 
 Back4app Containers собирает `Dockerfile` из корня ветки `kursach`. При создании приложения выберите **Containers → Free** и репозиторий проекта. Контейнер слушает порт `10000` и проверяет подключение к обеим базам по пути `/api/health`.
 
-В переменных окружения контейнера задайте `DATABASE_URL` для Neon, `MONGO_URI` для Atlas, `JWT_SECRET`, `COOKIE_SECURE=true` и `CLIENT_ORIGIN` со значением публичного HTTPS-адреса приложения. Для кодов входа используйте `MAIL_TRANSPORT=emailjs` и параметры EmailJS из раздела выше. В `SHOP_ADMIN_EMAIL` укажите адрес администратора перед его первой регистрацией.
+В переменных окружения контейнера задайте `DATABASE_URL` для Neon, `MONGO_URI` для Atlas, `JWT_SECRET`, `COOKIE_SECURE=true`. Новый HTTPS-адрес Back4app приложение определяет из заголовка запроса Host. Переменная `CLIENT_ORIGIN` нужна только для отдельно размещённого клиента. Для кодов входа используйте `MAIL_TRANSPORT=emailjs` и параметры EmailJS из раздела выше. В `SHOP_ADMIN_EMAIL` укажите адрес администратора перед его первой регистрацией.
 
 Публичный адрес на бесплатном тарифе действует 60 минут с начала деплоя. Для показа заново запустите деплой перед защитой. Товары, заказы и переписка сохраняются в Neon и Atlas. [Подготовка деплоя](https://www.back4app.com/docs-containers/prepare-your-deployment) · [Срок работы бесплатного контейнера](https://www.back4app.com/blog/deploy-node-app-dockerfile-back4app)
 

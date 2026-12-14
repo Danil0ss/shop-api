@@ -2,7 +2,7 @@ require('dotenv').config({ quiet: true });
 const http = require('node:http');
 const mongoose = require('mongoose');
 const { Server } = require('socket.io');
-const { createApp, clientOrigins } = require('./app');
+const { createApp, clientOrigins, allowsOrigin } = require('./app');
 const { sequelize } = require('./models');
 const SupportMessage = require('./mongoModels/SupportMessage');
 const SupportSendLimit = require('./mongoModels/SupportSendLimit');
@@ -16,14 +16,15 @@ async function startServer() {
   await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 5000 });
   await Promise.all([SupportMessage.init(), SupportSendLimit.init()]);
 
+  const frontendDir = process.env.SHOP_FRONTEND_DIR;
   const app = createApp({
     mongoEnabled: process.env.ENABLE_LEGACY_MONGO === 'true',
-    frontendDir: process.env.SHOP_FRONTEND_DIR
+    frontendDir
   });
   const server = http.createServer(app);
   const io = new Server(server, {
     cors: { origin: clientOrigins, credentials: true },
-    allowRequest: (req, done) => done(null, !req.headers.origin || clientOrigins.includes(req.headers.origin)),
+    allowRequest: (req, done) => done(null, allowsOrigin(req, frontendDir)),
     maxHttpBufferSize: 16 * 1024
   });
   Object.assign(app.locals, registerLiveUpdates(io));

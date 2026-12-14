@@ -12,6 +12,12 @@ const clientOrigins = [
   process.env.RENDER_EXTERNAL_URL
 ].map((origin) => origin?.trim()).filter(Boolean);
 
+// The hosted frontend and API share an HTTPS origin, even when the host assigns a new domain.
+function allowsOrigin({ headers: { origin, host } }, frontendDir) {
+  return !origin || clientOrigins.includes(origin) ||
+    Boolean(frontendDir && host && origin === 'https://' + host.toLowerCase());
+}
+
 function createApp({ mongoEnabled = false, frontendDir } = {}) {
   const app = express();
   const api = express.Router();
@@ -22,8 +28,7 @@ function createApp({ mongoEnabled = false, frontendDir } = {}) {
   app.disable('x-powered-by');
   app.use(cors({ origin: clientOrigins, credentials: true }));
   app.use((req, res, next) => {
-    const origin = req.get('origin');
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && origin && !clientOrigins.includes(origin)) {
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !allowsOrigin(req, frontendDir)) {
       throw new HttpError(403, 'Источник запроса не разрешён.');
     }
     next();
@@ -79,4 +84,4 @@ function createApp({ mongoEnabled = false, frontendDir } = {}) {
   return app;
 }
 
-module.exports = { createApp, clientOrigins };
+module.exports = { createApp, clientOrigins, allowsOrigin };
